@@ -1,0 +1,12 @@
+{
+  "addons": {
+    "emotki@mbyczek": {
+      "updates": [
+        {
+          "version": "1.0.0",
+          "update_link": "https://github.com/mbyczek/emotki_wtyczka/releases/download/v1.0.0/emotki-1.0.0.xpi"
+        }
+      ]
+    }
+  }
+}
