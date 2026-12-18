@@ -1,3 +1,5 @@
+// Firefox: chrome.* nie zwraca obietnic, browser.* tak; Chrome MV3: chrome.* zwraca obietnice.
+const api = globalThis.browser ?? globalThis.chrome;
 // Pobiera listę emotek z repozytorium GitHub (katalog emotes/) i trzyma ją w cache.
 const OWNER = "mbyczek";
 const REPO = "emotki_wtyczka";
@@ -21,11 +23,11 @@ async function fetchEmotes() {
 }
 
 async function getEmotes() {
-  const cached = (await chrome.storage.local.get("cache")).cache;
+  const cached = (await api.storage.local.get("cache")).cache;
   if (cached && Date.now() - cached.ts < TTL_MS) return cached.emotes;
   try {
     const emotes = await fetchEmotes();
-    await chrome.storage.local.set({ cache: { ts: Date.now(), emotes } });
+    await api.storage.local.set({ cache: { ts: Date.now(), emotes } });
     return emotes;
   } catch (e) {
     console.warn("[emotki]", e);
@@ -35,7 +37,9 @@ async function getEmotes() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "getEmotes") {
-    getEmotes().then((emotes) => sendResponse({ emotes }));
+    getEmotes()
+      .then((emotes) => sendResponse({ emotes }))
+      .catch(() => sendResponse({ emotes: {} }));
     return true; // odpowiedź asynchroniczna
   }
 });
