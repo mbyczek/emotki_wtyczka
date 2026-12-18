@@ -35,22 +35,7 @@ async function getEmotes() {
   }
 }
 
-// Pobiera obrazek emotki i zwraca go jako base64 (omija CSP/CORS strony).
-async function getImage(url) {
-  if (typeof url !== "string" || !url.startsWith(RAW_BASE)) throw new Error("bad url");
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const buf = new Uint8Array(await res.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return { b64: btoa(bin), type: res.headers.get("content-type") || "image/png" };
-}
-
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg && msg.type === "getImage") {
-    getImage(msg.url).then(sendResponse, () => sendResponse(null));
-    return true;
-  }
   if (msg && msg.type === "getEmotes") {
     getEmotes()
       .then((emotes) => sendResponse({ emotes }))

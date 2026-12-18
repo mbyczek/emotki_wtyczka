@@ -9,6 +9,7 @@
       if (r && r.emotes) {
         emotes = r.emotes;
         if (panel) renderGrid();
+        if (typeof rescanAll === "function") rescanAll();
       }
     });
   load();
@@ -19,42 +20,13 @@
     location.hostname === "chat.google.com" || !!el.closest("c-wiz[data-group-id], [data-is-room]");
 
   // ---- wstawianie emotki ----
-  const EXT = { "image/png": "png", "image/gif": "gif", "image/jpeg": "jpg", "image/webp": "webp" };
-
-  // Czat: emotka jest dołączana jako załącznik-obrazek (Czat nie obsługuje obrazków w treści).
-  function attachToChat(name, editor) {
-    chrome.runtime.sendMessage({ type: "getImage", url: emotes[name] }, (r) => {
-      if (chrome.runtime.lastError || !r) return;
-      const bin = atob(r.b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const type = r.type.split(";")[0].trim();
-      const file = new File([bytes], `${name}.${EXT[type] || "png"}`, { type });
-      const dt = new DataTransfer();
-      dt.items.add(file);
-
-      // 1) ukryty <input type=file> przycisku „Prześlij plik"
-      let input = null;
-      for (let el = editor; el && el !== document.body && !input; el = el.parentElement) {
-        input = el.querySelector('input[type="file"]');
-      }
-      if (input) {
-        input.files = dt.files;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        return;
-      }
-      // 2) awaryjnie: symulowane wklejenie pliku
-      editor.focus();
-      editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-    });
-  }
-
   function insertEmote(name, editor) {
     const url = emotes[name];
     if (!url) return;
     editor.focus();
     if (isChat(editor)) {
-      attachToChat(name, editor);
+      // Czat: wysyłamy zwykły tekst :nazwa: – obrazek pokazuje się po stronie klienta (renderChat).
+      document.execCommand("insertText", false, `:${name}: `);
     } else {
       document.execCommand(
         "insertHTML",
@@ -82,13 +54,14 @@
       if (!m) return;
       const name = m[1].toLowerCase();
       if (!emotes[name]) return;
+      if (isChat(t)) return;
       const range = document.createRange();
       range.setStart(node, end - m[0].length);
       range.setEnd(node, end);
       sel.removeAllRanges();
       sel.addRange(range);
       const editor = t.closest('div[role="textbox"]');
-      if (isChat(editor)) document.execCommand("delete"); // usuń wpisane :nazwa:
+      if (isChat(editor)) return; // w czacie zostaje tekst :nazwa:, obrazek rysuje renderChat
       insertEmote(name, editor);
     },
     true
@@ -207,6 +180,69 @@
       host.appendChild(btn);
     }
   }
+
+
+  // ---- Czat: :nazwa: w wiadomościach -> obrazek (tylko po stronie klienta) ----
+  const TOKEN = /:([a-zA-Z0-9_+-]{1,64}):/g;
+  style.textContent += `
+    .emotki-inline{height:1.35em;width:auto;vertical-align:-0.3em;display:inline-block;margin:0 1px}`;
+  const onChatHost = location.hostname === "chat.google.com";
+  const inScope = (el) =>
+    !el.closest('[contenteditable="true"], script, style, textarea, input, .emotki-panel, [data-emotki]') &&
+    (onChatHost || !!el.closest("c-wiz[data-group-id], [data-is-room]"));
+
+  function renderNode(root) {
+    if (!Object.keys(emotes).length) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.data.includes(":") && inScope(n.parentElement || root) ? 1 : 2),
+    });
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+    for (const n of nodes) {
+      const text = n.data;
+      let last = 0, found = false;
+      const frag = document.createDocumentFragment();
+      for (const m of text.matchAll(TOKEN)) {
+        const name = m[1].toLowerCase();
+        if (!emotes[name]) continue;
+        found = true;
+        if (m.index > last) frag.append(text.slice(last, m.index));
+        const img = document.createElement("img");
+        img.className = "emotki-inline";
+        img.src = emotes[name];
+        img.alt = m[0];
+        img.title = m[0];
+        img.draggable = false;
+        frag.append(img);
+        last = m.index + m[0].length;
+      }
+      if (!found) continue;
+      if (last < text.length) frag.append(text.slice(last));
+      const wrap = document.createElement("span");
+      wrap.setAttribute("data-emotki", "");
+      wrap.append(frag);
+      n.replaceWith(wrap);
+    }
+  }
+
+  let rt = 0;
+  const pending = new Set();
+  const flush = () => {
+    rt = 0;
+    for (const el of pending) if (el.isConnected) renderNode(el);
+    pending.clear();
+  };
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "characterData") {
+        if (m.target.parentElement) pending.add(m.target.parentElement);
+      } else for (const a of m.addedNodes) pending.add(a.nodeType === 1 ? a : a.parentElement);
+    }
+    pending.delete(null);
+    if (!rt) rt = setTimeout(flush, 200);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  const rescanAll = () => renderNode(document.body);
+  setTimeout(rescanAll, 1500);
 
   let t = 0;
   new MutationObserver(() => {
