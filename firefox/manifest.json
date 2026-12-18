@@ -1,14 +1,18 @@
 {
   "manifest_version": 2,
   "name": "Emotki do Gmaila",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Własne emotki w Gmailu: wpisz :nazwa: a zamieni się w obrazek z repozytorium GitHub.",
   "browser_specific_settings": {
     "gecko": {
       "id": "emotki@mbyczek",
       "strict_min_version": "140.0",
       "update_url": "https://raw.githubusercontent.com/mbyczek/emotki_wtyczka/main/updates.json",
-      "data_collection_permissions": { "required": ["none"] }
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "permissions": [
@@ -16,8 +20,22 @@
     "https://api.github.com/*",
     "https://raw.githubusercontent.com/*"
   ],
-  "background": { "scripts": ["background.js"] },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
   "content_scripts": [
-    { "matches": ["https://mail.google.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://chat.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
   ]
 }
