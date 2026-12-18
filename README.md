@@ -11,8 +11,8 @@ Wtyczki odświeżają listę co ~10 minut. Bez przebudowy wtyczki.
 1. Konto na https://addons.mozilla.org, klucze API: https://addons.mozilla.org/developers/addon/api/key/
 2. `npm i -g web-ext`, potem:
    `export WEB_EXT_API_KEY=... WEB_EXT_API_SECRET=...`
-3. `./release.sh` – podpisuje (kanał unlisted), tworzy `dist/emotki-X.Y.Z.xpi`, uzupełnia `updates.json`.
-4. `git add updates.json && git commit && git push`, potem `gh release create vX.Y.Z dist/emotki-X.Y.Z.xpi`.
+3. `./release.sh` – podpisuje (kanał unlisted), tworzy `releases/emotki-X.Y.Z.xpi`, uzupełnia `updates.json`.
+4. `git add -A && git commit && git push` – podpisany .xpi leży w `releases/`, więc osobny GitHub Release nie jest potrzebny.
 5. Zainstaluj .xpi w Firefoksie (przeciągnij na okno). Kolejne wersje Firefox sam pobierze z `updates.json`.
 Nowa wersja = podbij `version` w `firefox/manifest.json` (i `chrome/manifest.json`).
 
