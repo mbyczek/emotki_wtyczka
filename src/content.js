@@ -19,13 +19,42 @@
     location.hostname === "chat.google.com" || !!el.closest("c-wiz[data-group-id], [data-is-room]");
 
   // ---- wstawianie emotki ----
+  const EXT = { "image/png": "png", "image/gif": "gif", "image/jpeg": "jpg", "image/webp": "webp" };
+
+  // Czat: emotka jest dołączana jako załącznik-obrazek (Czat nie obsługuje obrazków w treści).
+  function attachToChat(name, editor) {
+    chrome.runtime.sendMessage({ type: "getImage", url: emotes[name] }, (r) => {
+      if (chrome.runtime.lastError || !r) return;
+      const bin = atob(r.b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const type = r.type.split(";")[0].trim();
+      const file = new File([bytes], `${name}.${EXT[type] || "png"}`, { type });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+
+      // 1) ukryty <input type=file> przycisku „Prześlij plik"
+      let input = null;
+      for (let el = editor; el && el !== document.body && !input; el = el.parentElement) {
+        input = el.querySelector('input[type="file"]');
+      }
+      if (input) {
+        input.files = dt.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
+      // 2) awaryjnie: symulowane wklejenie pliku
+      editor.focus();
+      editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+  }
+
   function insertEmote(name, editor) {
     const url = emotes[name];
     if (!url) return;
     editor.focus();
     if (isChat(editor)) {
-      // Czat nie wysyła inline'owych obrazków – wstawiamy link do obrazka (Czat pokazuje podgląd).
-      document.execCommand("insertText", false, url + " ");
+      attachToChat(name, editor);
     } else {
       document.execCommand(
         "insertHTML",
@@ -58,7 +87,9 @@
       range.setEnd(node, end);
       sel.removeAllRanges();
       sel.addRange(range);
-      insertEmote(name, t.closest('div[role="textbox"]'));
+      const editor = t.closest('div[role="textbox"]');
+      if (isChat(editor)) document.execCommand("delete"); // usuń wpisane :nazwa:
+      insertEmote(name, editor);
     },
     true
   );

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Emotki do Gmaila",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Własne emotki w Gmailu: wpisz :nazwa: a zamieni się w obrazek z repozytorium GitHub.",
   "browser_specific_settings": {
     "gecko": {
