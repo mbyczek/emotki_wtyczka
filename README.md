@@ -7,6 +7,8 @@ Odbiorca widzi obrazek (ładowany z `raw.githubusercontent.com`), więc **repo m
 Wrzuć plik `nazwa.png|gif|jpg|webp` do katalogu `emotes/` (nazwa: litery a-z, cyfry, `_`, `-`, `+`) i zrób `git push` na `main`.
 Wtyczki odświeżają listę co ~10 minut. Bez przebudowy wtyczki.
 
+**Rozmiar emotek: 64×64 px** (kwadrat, najlepiej PNG z przezroczystym tłem lub GIF). Większe obrazki działają, ale wolniej się ładują – w wiadomościach i tak są wyświetlane w wysokości tekstu. Lista odświeża się też ręcznie przyciskiem ⟳ w panelu emotek.
+
 ## Firefox (z automatycznymi aktualizacjami)
 1. Konto na https://addons.mozilla.org, klucze API: https://addons.mozilla.org/developers/addon/api/key/
 2. `npm i -g web-ext`, potem:
