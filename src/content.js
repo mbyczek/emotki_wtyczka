@@ -3,8 +3,9 @@
 //  - ikonka w pasku narzędzi czatu -> panel z emotkami
 (() => {
   let emotes = {};
-  const load = () =>
-    chrome.runtime.sendMessage({ type: "getEmotes" }, (r) => {
+  const load = (force, done) =>
+    chrome.runtime.sendMessage({ type: "getEmotes", force: !!force }, (r) => {
+      if (done) done();
       if (chrome.runtime.lastError) return;
       if (r && r.emotes) {
         emotes = r.emotes;
@@ -13,7 +14,7 @@
       }
     });
   load();
-  setInterval(load, 10 * 60 * 1000);
+  setInterval(() => load(), 10 * 60 * 1000);
 
   const EDITOR_SEL = 'div[role="textbox"][contenteditable="true"]';
   const isChat = (el) =>
@@ -75,6 +76,12 @@
     .emotki-btn{width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:rgb(68,71,70);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0 2px}
     .emotki-btn:hover{background:rgba(68,71,70,.08)}
     .emotki-panel{position:fixed;z-index:2147483646;width:320px;max-height:320px;background:#fff;color:#1f1f1f;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.28);display:flex;flex-direction:column;font:14px Roboto,Arial,sans-serif}
+    .emotki-top{display:flex;align-items:center;margin:8px 8px 0}
+    .emotki-top input{flex:1;min-width:0;margin:0 !important}
+    .emotki-refresh{flex:none;width:36px;height:36px;margin-left:4px;border:0;border-radius:50%;background:transparent;color:#444746;cursor:pointer;display:flex;align-items:center;justify-content:center}
+    .emotki-refresh:hover{background:#e8eaed}
+    .emotki-refresh.spin svg{animation:emotki-spin .8s linear infinite}
+    @keyframes emotki-spin{to{transform:rotate(360deg)}}
     .emotki-panel input{margin:8px;padding:8px 12px;border:1px solid #c4c7c5;border-radius:20px;font:inherit;outline:none}
     .emotki-grid{overflow:auto;padding:4px 8px 8px;display:grid;grid-template-columns:repeat(auto-fill,40px);gap:4px}
     .emotki-grid button{width:40px;height:40px;border:0;border-radius:8px;background:transparent;cursor:pointer;padding:4px}
@@ -137,7 +144,21 @@
     search.addEventListener("input", renderGrid);
     grid = document.createElement("div");
     grid.className = "emotki-grid";
-    panel.append(search, grid);
+    const top = document.createElement("div");
+    top.className = "emotki-top";
+    const rb = document.createElement("button");
+    rb.type = "button";
+    rb.className = "emotki-refresh";
+    rb.title = "Odśwież emotki";
+    rb.innerHTML =
+      '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>';
+    rb.addEventListener("mousedown", (e) => e.preventDefault());
+    rb.addEventListener("click", () => {
+      rb.classList.add("spin");
+      load(true, () => rb.classList.remove("spin"));
+    });
+    top.append(search, rb);
+    panel.append(top, grid);
     document.body.appendChild(panel);
     renderGrid();
     const r = btn.getBoundingClientRect();
@@ -147,7 +168,6 @@
     document.addEventListener("mousedown", onDocDown, true);
     document.addEventListener("keydown", onKey, true);
     search.focus();
-    load();
   }
 
   // ---- ikonka w pasku narzędzi czatu ----

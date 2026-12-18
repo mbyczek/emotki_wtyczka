@@ -22,9 +22,9 @@ async function fetchEmotes() {
   return emotes;
 }
 
-async function getEmotes() {
+async function getEmotes(force) {
   const cached = (await api.storage.local.get("cache")).cache;
-  if (cached && Date.now() - cached.ts < TTL_MS) return cached.emotes;
+  if (!force && cached && Date.now() - cached.ts < TTL_MS) return cached.emotes;
   try {
     const emotes = await fetchEmotes();
     await api.storage.local.set({ cache: { ts: Date.now(), emotes } });
@@ -37,7 +37,7 @@ async function getEmotes() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "getEmotes") {
-    getEmotes()
+    getEmotes(!!msg.force)
       .then((emotes) => sendResponse({ emotes }))
       .catch(() => sendResponse({ emotes: {} }));
     return true; // odpowiedź asynchroniczna
