@@ -21,24 +21,32 @@
     location.hostname === "chat.google.com" || !!el.closest("c-wiz[data-group-id], [data-is-room]");
 
   // ---- wstawianie emotki ----
-  function insertEmote(name, editor) {
+  // sticker=true: znacznik :!nazwa: (duża naklejka), inaczej :nazwa: (emotka w wysokości tekstu)
+  function insertEmote(name, editor, sticker) {
     const url = emotes[name];
     if (!url) return;
     editor.focus();
+    const tag = sticker ? `:!${name}:` : `:${name}:`;
     if (isChat(editor)) {
-      // Czat: wysyłamy zwykły tekst :nazwa: – obrazek pokazuje się po stronie klienta (renderChat).
-      document.execCommand("insertText", false, `:${name}: `);
+      // Czat: wysyłamy zwykły tekst – obrazek pokazuje się po stronie klienta (renderNode).
+      document.execCommand("insertText", false, tag + " ");
+    } else if (sticker) {
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<img src="${url}" alt="${tag}" title="${tag}" height="128" style="height:128px">&nbsp;`
+      );
     } else {
       document.execCommand(
         "insertHTML",
         false,
-        `<img src="${url}" alt=":${name}:" title=":${name}:" height="24" style="height:24px;vertical-align:middle">&nbsp;`
+        `<img src="${url}" alt="${tag}" title="${tag}" height="24" style="height:24px;vertical-align:middle">&nbsp;`
       );
     }
   }
 
   // ---- :nazwa: ----
-  const RE = /:([a-zA-Z0-9_+-]{1,64}):$/;
+  const RE = /:(!?)([a-zA-Z0-9_+-]{1,64}):$/;
   document.addEventListener(
     "input",
     (e) => {
@@ -53,7 +61,8 @@
       const end = sel.anchorOffset;
       const m = RE.exec(node.data.slice(0, end));
       if (!m) return;
-      const name = m[1].toLowerCase();
+      const sticker = m[1] === "!";
+      const name = m[2].toLowerCase();
       if (!emotes[name]) return;
       if (isChat(t)) return;
       const range = document.createRange();
@@ -63,13 +72,14 @@
       sel.addRange(range);
       const editor = t.closest('div[role="textbox"]');
       if (isChat(editor)) return; // w czacie zostaje tekst :nazwa:, obrazek rysuje renderChat
-      insertEmote(name, editor);
+      insertEmote(name, editor, sticker);
     },
     true
   );
 
   // ---- panel ----
-  let panel = null, grid = null, search = null, currentEditor = null, anchorBtn = null;
+  let mode = "emote"; // "emote" | "sticker"
+  let panel = null, tabs = null, grid = null, search = null, currentEditor = null, anchorBtn = null;
 
   const style = document.createElement("style");
   style.textContent = `
@@ -84,6 +94,11 @@
     @keyframes emotki-spin{to{transform:rotate(360deg)}}
     .emotki-panel input{margin:8px;padding:8px 12px;border:1px solid #c4c7c5;border-radius:20px;font:inherit;outline:none}
     .emotki-grid{overflow:auto;padding:4px 8px 8px;display:grid;grid-template-columns:repeat(auto-fill,40px);gap:4px}
+    .emotki-tabs{display:flex;margin:8px 8px 0;border-bottom:1px solid #e0e0e0}
+    .emotki-tabs button{flex:1;border:0;background:transparent;padding:8px;font:inherit;color:#5f6368;cursor:pointer;border-bottom:2px solid transparent}
+    .emotki-tabs button.active{color:#0b57d0;border-bottom-color:#0b57d0}
+    .emotki-grid.stickers{grid-template-columns:repeat(auto-fill,88px)}
+    .emotki-grid.stickers button{width:88px;height:88px}
     .emotki-grid button{width:40px;height:40px;border:0;border-radius:8px;background:transparent;cursor:pointer;padding:4px}
     .emotki-grid button:hover{background:#e8eaed}
     .emotki-grid img{width:100%;height:100%;object-fit:contain}
@@ -93,6 +108,8 @@
   function renderGrid() {
     const q = search.value.trim().toLowerCase();
     grid.textContent = "";
+    grid.className = "emotki-grid" + (mode === "sticker" ? " stickers" : "");
+    for (const t of tabs.children) t.classList.toggle("active", t.dataset.mode === mode);
     const names = Object.keys(emotes).filter((n) => n.includes(q)).sort();
     if (!names.length) {
       const d = document.createElement("div");
@@ -104,7 +121,7 @@
     for (const n of names) {
       const b = document.createElement("button");
       b.type = "button";
-      b.title = ":" + n + ":";
+      b.title = mode === "sticker" ? ":!" + n + ":" : ":" + n + ":";
       const img = document.createElement("img");
       img.src = emotes[n];
       img.alt = n;
@@ -112,7 +129,7 @@
       b.appendChild(img);
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => {
-        if (currentEditor) insertEmote(n, currentEditor);
+        if (currentEditor) insertEmote(n, currentEditor, mode === "sticker");
         closePanel();
       });
       grid.appendChild(b);
@@ -158,7 +175,21 @@
       load(true, () => rb.classList.remove("spin"));
     });
     top.append(search, rb);
-    panel.append(top, grid);
+    tabs = document.createElement("div");
+    tabs.className = "emotki-tabs";
+    for (const [m, label] of [["emote", "Emotki"], ["sticker", "Naklejki"]]) {
+      const tb = document.createElement("button");
+      tb.type = "button";
+      tb.dataset.mode = m;
+      tb.textContent = label;
+      tb.addEventListener("mousedown", (e) => e.preventDefault());
+      tb.addEventListener("click", () => {
+        mode = m;
+        renderGrid();
+      });
+      tabs.appendChild(tb);
+    }
+    panel.append(tabs, top, grid);
     document.body.appendChild(panel);
     renderGrid();
     const r = btn.getBoundingClientRect();
@@ -203,9 +234,10 @@
 
 
   // ---- Czat: :nazwa: w wiadomościach -> obrazek (tylko po stronie klienta) ----
-  const TOKEN = /:([a-zA-Z0-9_+-]{1,64}):/g;
+  const TOKEN = /:(!?)([a-zA-Z0-9_+-]{1,64}):/g;
   style.textContent += `
-    .emotki-inline{height:1.35em;width:auto;vertical-align:-0.3em;display:inline-block;margin:0 1px}`;
+    .emotki-inline{height:1.35em;width:auto;vertical-align:-0.3em;display:inline-block;margin:0 1px}
+    .emotki-sticker{height:128px;max-width:100%;width:auto;vertical-align:bottom;display:inline-block;margin:2px}`;
   const onChatHost = location.hostname === "chat.google.com";
   const inScope = (el) =>
     !el.closest('[contenteditable="true"], script, style, textarea, input, .emotki-panel, [data-emotki]') &&
@@ -223,12 +255,12 @@
       let last = 0, found = false;
       const frag = document.createDocumentFragment();
       for (const m of text.matchAll(TOKEN)) {
-        const name = m[1].toLowerCase();
+        const name = m[2].toLowerCase();
         if (!emotes[name]) continue;
         found = true;
         if (m.index > last) frag.append(text.slice(last, m.index));
         const img = document.createElement("img");
-        img.className = "emotki-inline";
+        img.className = m[1] ? "emotki-sticker" : "emotki-inline";
         img.src = emotes[name];
         img.alt = m[0];
         img.title = m[0];
